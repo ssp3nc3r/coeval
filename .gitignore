@@ -1,0 +1,5 @@
+.DS_Store
+examples/choice/build/
+examples/choice/data/
+examples/choice/logs/
+examples/choice/cpp/coeval_build_id.hpp
