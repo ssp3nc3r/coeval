@@ -321,6 +321,15 @@ class RdmaWire : public Wire {
   // A message of up to `window` pieces (4 MB) is queued and this returns at once. A longer one keeps this process
   // here, feeding the device as pieces leave, until its last piece is queued: about 0.25 ms per further piece.
   void send(int) override {
+    // The last message's completions are read while wait() waits for the answer, but the device can report the
+    // answer's arrival before them, and wait() returns as soon as the answer is in. The answer means the last
+    // message arrived, so its completions are read here, for up to a second, before a send is refused.
+    const double settle = seconds_now() + 1;
+    for (long spin = 1; leaving_ > 0 && why_.empty(); ++spin) {
+      take();
+      if (spin % 4096 == 0 && seconds_now() > settle) break;
+    }
+    if (!why_.empty()) return;
     if (sent_ < pieces_ || leaving_ > 0) {
       why_ = "an RDMA send was started before the last one had left";
       return;
